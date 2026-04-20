@@ -15,6 +15,7 @@ import (
 func NewRunCommand() *cli.Command {
 	var coverpkg string
 	var isNoColor bool
+	var colorMode string
 
 	return &cli.Command{
 		Name:      "run",
@@ -30,6 +31,12 @@ func NewRunCommand() *cli.Command {
 				Name:        "no-color",
 				Usage:       "Disable ANSI colors in output",
 				Destination: &isNoColor,
+			},
+			&cli.StringFlag{
+				Name:        "color",
+				Usage:       "Color mode: auto, always, never",
+				Value:       string(ColorModeAuto),
+				Destination: &colorMode,
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -77,9 +84,13 @@ func NewRunCommand() *cli.Command {
 			}
 
 			summary := report.BuildSummary(profile, report.BuildOptions{BaseDir: baseDir})
+			mode := ColorMode(colorMode)
+			if isNoColor {
+				mode = ColorModeNever
+			}
 			if err := report.PrintVitestLikeTable(summary, report.TableOptions{
 				Writer: os.Stdout,
-				Color:  isColorEnabled(os.Stdout, isNoColor),
+				Color:  isColorEnabled(os.Stdout, mode),
 			}); err != nil {
 				return err
 			}
