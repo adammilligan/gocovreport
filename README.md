@@ -1,22 +1,22 @@
 # gocovreport
 
-CLI-утилита для красивого терминального отчёта покрытия тестами в Go (в стиле `vitest --coverage`).
+A CLI tool that prints a nice Go test coverage report in the terminal (similar to `vitest --coverage`).
 
-## Установка
+## Install
 
 ```bash
 go install github.com/adammilligan/gocovreport/cmd/gocovreport@latest
 ```
 
-## Использование
+## Usage
 
-Запустить тесты и вывести отчёт:
+Run tests and print the report:
 
 ```bash
 gocovreport run ./...
 ```
 
-Прочитать уже готовый `coverprofile`:
+Read an existing `coverprofile`:
 
 ```bash
 gocovreport from-profile ./cover.out

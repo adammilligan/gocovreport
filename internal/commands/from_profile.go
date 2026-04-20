@@ -13,13 +13,13 @@ import (
 func NewFromProfileCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "from-profile",
-		Usage:     "Прочитать coverprofile и вывести таблицу",
+		Usage:     "Read a coverprofile and print a table",
 		ArgsUsage: "<path>",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			_ = ctx
 			path := cmd.Args().First()
 			if path == "" {
-				return cli.Exit("нужно указать путь к coverprofile", 2)
+				return cli.Exit("coverprofile path is required", 2)
 			}
 
 			absPath, err := filepath.Abs(path)

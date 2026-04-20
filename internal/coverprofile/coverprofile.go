@@ -41,12 +41,12 @@ func Parse(r io.Reader) (Profile, error) {
 		if err := scanner.Err(); err != nil {
 			return Profile{}, err
 		}
-		return Profile{}, errors.New("пустой coverprofile")
+		return Profile{}, errors.New("empty coverprofile")
 	}
 
 	firstLine := strings.TrimSpace(scanner.Text())
 	if !strings.HasPrefix(firstLine, "mode:") {
-		return Profile{}, fmt.Errorf("неожиданная первая строка: %q", firstLine)
+		return Profile{}, fmt.Errorf("unexpected first line: %q", firstLine)
 	}
 	mode := strings.TrimSpace(strings.TrimPrefix(firstLine, "mode:"))
 	profile := Profile{Mode: Mode(mode)}
@@ -74,7 +74,7 @@ func parseBlockLine(line string) (Block, error) {
 	// file.go:startLine.startCol,endLine.endCol numStmts count
 	parts := strings.Fields(line)
 	if len(parts) != 3 {
-		return Block{}, fmt.Errorf("неожиданный формат строки coverprofile: %q", line)
+		return Block{}, fmt.Errorf("unexpected coverprofile line format: %q", line)
 	}
 	loc := parts[0]
 	numStmtsStr := parts[1]
@@ -82,29 +82,29 @@ func parseBlockLine(line string) (Block, error) {
 
 	filePart, rangePart, ok := strings.Cut(loc, ":")
 	if !ok {
-		return Block{}, fmt.Errorf("неожиданная локация: %q", loc)
+		return Block{}, fmt.Errorf("unexpected location format: %q", loc)
 	}
 	startPart, endPart, ok := strings.Cut(rangePart, ",")
 	if !ok {
-		return Block{}, fmt.Errorf("неожиданный диапазон: %q", rangePart)
+		return Block{}, fmt.Errorf("unexpected range format: %q", rangePart)
 	}
 
 	start, err := parsePosition(startPart)
 	if err != nil {
-		return Block{}, fmt.Errorf("не удалось распарсить start: %w", err)
+		return Block{}, fmt.Errorf("failed to parse start: %w", err)
 	}
 	end, err := parsePosition(endPart)
 	if err != nil {
-		return Block{}, fmt.Errorf("не удалось распарсить end: %w", err)
+		return Block{}, fmt.Errorf("failed to parse end: %w", err)
 	}
 
 	numStmts, err := strconv.Atoi(numStmtsStr)
 	if err != nil {
-		return Block{}, fmt.Errorf("не удалось распарсить numStmts: %w", err)
+		return Block{}, fmt.Errorf("failed to parse numStmts: %w", err)
 	}
 	count, err := strconv.Atoi(countStr)
 	if err != nil {
-		return Block{}, fmt.Errorf("не удалось распарсить count: %w", err)
+		return Block{}, fmt.Errorf("failed to parse count: %w", err)
 	}
 
 	return Block{
@@ -119,7 +119,7 @@ func parseBlockLine(line string) (Block, error) {
 func parsePosition(s string) (Position, error) {
 	lineStr, colStr, ok := strings.Cut(s, ".")
 	if !ok {
-		return Position{}, fmt.Errorf("неожиданная позиция: %q", s)
+		return Position{}, fmt.Errorf("unexpected position format: %q", s)
 	}
 	line, err := strconv.Atoi(lineStr)
 	if err != nil {

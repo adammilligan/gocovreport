@@ -17,12 +17,12 @@ func NewRunCommand() *cli.Command {
 
 	return &cli.Command{
 		Name:      "run",
-		Usage:     "Запустить go test с coverprofile и вывести таблицу",
+		Usage:     "Run go test with a coverprofile and print a table",
 		ArgsUsage: "[packages...]",
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:        "coverpkg",
-				Usage:       "Значение для go test -coverpkg",
+				Usage:       "Value for go test -coverpkg",
 				Destination: &coverpkg,
 			},
 		},

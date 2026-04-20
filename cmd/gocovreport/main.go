@@ -12,7 +12,7 @@ import (
 func main() {
 	root := &cli.Command{
 		Name:  "gocovreport",
-		Usage: "Красивый терминальный отчёт покрытия тестами (coverprofile)",
+		Usage: "Pretty terminal coverage report for Go tests (coverprofile)",
 		Commands: []*cli.Command{
 			commands.NewRunCommand(),
 			commands.NewFromProfileCommand(),
