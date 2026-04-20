@@ -1,0 +1,82 @@
+package commands
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"github.com/adammilligan/gocovreport/internal/coverprofile"
+	"github.com/adammilligan/gocovreport/internal/report"
+	"github.com/urfave/cli/v3"
+)
+
+func NewRunCommand() *cli.Command {
+	var coverpkg string
+
+	return &cli.Command{
+		Name:      "run",
+		Usage:     "Запустить go test с coverprofile и вывести таблицу",
+		ArgsUsage: "[packages...]",
+		Flags: []cli.Flag{
+			&cli.StringFlag{
+				Name:        "coverpkg",
+				Usage:       "Значение для go test -coverpkg",
+				Destination: &coverpkg,
+			},
+		},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			packages := cmd.Args().Slice()
+			if len(packages) == 0 {
+				packages = []string{"./..."}
+			}
+
+			baseDir, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+
+			tmpDir, err := os.MkdirTemp("", "gocovreport-*")
+			if err != nil {
+				return err
+			}
+			defer func() { _ = os.RemoveAll(tmpDir) }()
+
+			coverPath := filepath.Join(tmpDir, "cover.out")
+
+			args := []string{"test"}
+			args = append(args, packages...)
+			args = append(args, "-coverprofile="+coverPath)
+			if coverpkg != "" {
+				args = append(args, "-coverpkg="+coverpkg)
+			}
+
+			testCmd := exec.CommandContext(ctx, "go", args...)
+			testCmd.Stdout = os.Stdout
+			testCmd.Stderr = os.Stderr
+			if err := testCmd.Run(); err != nil {
+				return err
+			}
+
+			f, err := os.Open(coverPath)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = f.Close() }()
+
+			profile, err := coverprofile.Parse(f)
+			if err != nil {
+				return err
+			}
+
+			summary := report.BuildSummary(profile, report.BuildOptions{BaseDir: baseDir})
+			if err := report.PrintVitestLikeTable(summary, report.TableOptions{Writer: os.Stdout}); err != nil {
+				return err
+			}
+
+			fmt.Fprintln(os.Stdout, "Done.")
+			return nil
+		},
+	}
+}
