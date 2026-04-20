@@ -5,6 +5,7 @@ import (
 	"io"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/adammilligan/gocovreport/internal/coverprofile"
@@ -133,37 +134,51 @@ func mergeLineRanges(ranges []LineRange) []LineRange {
 
 type TableOptions struct {
 	Writer io.Writer
+	Color  bool
 }
 
 func PrintVitestLikeTable(summary Summary, options TableOptions) error {
 	w := options.Writer
 	if w == nil {
-		return fmt.Errorf("writer обязателен")
+		return fmt.Errorf("writer is required")
 	}
 
 	header := []string{"File", "% Stmts", "% Branch", "% Funcs", "% Lines", "Uncovered Line #s"}
 
-	rows := make([][]string, 0, len(summary.Files)+1)
+	rows := make([]tableRow, 0, len(summary.Files)+1)
 	rows = append(rows, buildAllFilesRow(summary))
 	for _, fr := range summary.Files {
 		rows = append(rows, buildFileRow(fr))
 	}
 
-	widths := computeColumnWidths(append([][]string{header}, rows...))
+	rawRows := make([][]string, 0, len(rows))
+	for _, r := range rows {
+		rawRows = append(rawRows, r.Cells)
+	}
+	widths := computeColumnWidths(append([][]string{header}, rawRows...))
 
 	fmt.Fprintln(w, "% Coverage report")
 	writeSeparator(w, widths)
 	writeRow(w, widths, header)
 	writeSeparator(w, widths)
 	for _, row := range rows {
-		writeRow(w, widths, row)
+		if options.Color {
+			writeRowColored(w, widths, row.Cells, colorForPercent(row.Percent))
+		} else {
+			writeRow(w, widths, row.Cells)
+		}
 	}
 	writeSeparator(w, widths)
 
 	return nil
 }
 
-func buildAllFilesRow(summary Summary) []string {
+type tableRow struct {
+	Cells   []string
+	Percent float64
+}
+
+func buildAllFilesRow(summary Summary) tableRow {
 	stmtsPct := percent(summary.CoveredStmts, summary.TotalStmts)
 	linesPct := stmtsPct
 
@@ -172,17 +187,20 @@ func buildAllFilesRow(summary Summary) []string {
 		funcsPct = percent(summary.CoveredFuncs, summary.TotalFuncs)
 	}
 
-	return []string{
-		"All files",
-		stmtsPct,
-		"N/A",
-		funcsPct,
-		linesPct,
-		"",
+	return tableRow{
+		Cells: []string{
+			"All files",
+			stmtsPct,
+			"N/A",
+			funcsPct,
+			linesPct,
+			"",
+		},
+		Percent: mustParsePercent(stmtsPct),
 	}
 }
 
-func buildFileRow(fr FileReport) []string {
+func buildFileRow(fr FileReport) tableRow {
 	stmtsPct := percent(fr.CoveredStmts, fr.TotalStmts)
 	linesPct := stmtsPct
 
@@ -191,13 +209,16 @@ func buildFileRow(fr FileReport) []string {
 		funcsPct = percent(fr.CoveredFuncs, fr.TotalFuncs)
 	}
 
-	return []string{
-		shortenFileName(fr.File, 17),
-		stmtsPct,
-		"N/A",
-		funcsPct,
-		linesPct,
-		formatLineRanges(fr.UncoveredLineRanges),
+	return tableRow{
+		Cells: []string{
+			shortenFileName(fr.File, 17),
+			stmtsPct,
+			"N/A",
+			funcsPct,
+			linesPct,
+			formatLineRanges(fr.UncoveredLineRanges),
+		},
+		Percent: mustParsePercent(stmtsPct),
 	}
 }
 
@@ -227,6 +248,14 @@ func percent(covered int, total int) string {
 		return "100"
 	}
 	return fmt.Sprintf("%.2f", (float64(covered)/float64(total))*100)
+}
+
+func mustParsePercent(s string) float64 {
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0
+	}
+	return f
 }
 
 func computeColumnWidths(table [][]string) []int {
@@ -267,4 +296,44 @@ func writeRow(w io.Writer, widths []int, row []string) {
 		fmt.Fprintf(w, " %-*s ", width, cell)
 	}
 	fmt.Fprintln(w)
+}
+
+func writeRowColored(w io.Writer, widths []int, row []string, color ansiColor) {
+	if color.Prefix != "" {
+		fmt.Fprint(w, color.Prefix)
+	}
+	writeRow(w, widths, row)
+	if color.Suffix != "" {
+		fmt.Fprint(w, color.Suffix)
+	}
+}
+
+type ansiColor struct {
+	Prefix string
+	Suffix string
+}
+
+func colorForPercent(p float64) ansiColor {
+	// >=80 green, 60-80 light green, 40-60 yellow, 20-40 orange, <20 red
+	// - green: 32
+	// - light green: 92 (bright green)
+	// - yellow: 33
+	// - orange: 38;5;208 (256-color)
+	// - red: 31
+	switch {
+	case p >= 80:
+		return wrapAnsi("\x1b[32m")
+	case p >= 60:
+		return wrapAnsi("\x1b[92m")
+	case p >= 40:
+		return wrapAnsi("\x1b[33m")
+	case p >= 20:
+		return wrapAnsi("\x1b[38;5;208m")
+	default:
+		return wrapAnsi("\x1b[31m")
+	}
+}
+
+func wrapAnsi(prefix string) ansiColor {
+	return ansiColor{Prefix: prefix, Suffix: "\x1b[0m"}
 }

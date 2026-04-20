@@ -14,6 +14,7 @@ import (
 
 func NewRunCommand() *cli.Command {
 	var coverpkg string
+	var isNoColor bool
 
 	return &cli.Command{
 		Name:      "run",
@@ -24,6 +25,11 @@ func NewRunCommand() *cli.Command {
 				Name:        "coverpkg",
 				Usage:       "Value for go test -coverpkg",
 				Destination: &coverpkg,
+			},
+			&cli.BoolFlag{
+				Name:        "no-color",
+				Usage:       "Disable ANSI colors in output",
+				Destination: &isNoColor,
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -71,7 +77,10 @@ func NewRunCommand() *cli.Command {
 			}
 
 			summary := report.BuildSummary(profile, report.BuildOptions{BaseDir: baseDir})
-			if err := report.PrintVitestLikeTable(summary, report.TableOptions{Writer: os.Stdout}); err != nil {
+			if err := report.PrintVitestLikeTable(summary, report.TableOptions{
+				Writer: os.Stdout,
+				Color:  isColorEnabled(os.Stdout, isNoColor),
+			}); err != nil {
 				return err
 			}
 

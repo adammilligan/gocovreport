@@ -11,10 +11,19 @@ import (
 )
 
 func NewFromProfileCommand() *cli.Command {
+	var isNoColor bool
+
 	return &cli.Command{
 		Name:      "from-profile",
 		Usage:     "Read a coverprofile and print a table",
 		ArgsUsage: "<path>",
+		Flags: []cli.Flag{
+			&cli.BoolFlag{
+				Name:        "no-color",
+				Usage:       "Disable ANSI colors in output",
+				Destination: &isNoColor,
+			},
+		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			_ = ctx
 			path := cmd.Args().First()
@@ -40,7 +49,10 @@ func NewFromProfileCommand() *cli.Command {
 
 			baseDir := filepath.Dir(absPath)
 			summary := report.BuildSummary(profile, report.BuildOptions{BaseDir: baseDir})
-			return report.PrintVitestLikeTable(summary, report.TableOptions{Writer: os.Stdout})
+			return report.PrintVitestLikeTable(summary, report.TableOptions{
+				Writer: os.Stdout,
+				Color:  isColorEnabled(os.Stdout, isNoColor),
+			})
 		},
 	}
 }
